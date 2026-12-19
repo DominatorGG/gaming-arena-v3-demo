@@ -45,7 +45,13 @@ const team=m=>parseInt(m.mode)||({'Wingman':2,'Spike Rush':5}[m.mode]||1)
 const pool=m=>Math.round(m.fee*team(m)*2*.95*100)/100
 const summary=m=>'<b>'+esc(m.game)+' · '+esc(m.mode)+'</b><small>'+esc(m.map)+' / '+esc(m.rival)+' · Entry '+money(m.fee)+'</small>'
 const fail=t=>{$('#err').textContent=t;$('#err').scrollIntoView({block:'nearest'})}
-function showLogin(){
+const signedIn=()=>Boolean(sessionStorage.getItem('gaPlayer'))
+function syncHome(){
+ const b=$('.signin')
+ if(b)b.textContent=signedIn()?'Dashboard':'Sign in'
+}
+const bareHome=()=>location.pathname+location.search
+function showLogin(skipIntro=false){
  closeProfile()
  page='login'
  d.classList.add('gate')
@@ -82,7 +88,7 @@ function showLogin(){
  $('.leave').onclick=()=>d.close()
  peek.onclick=()=>{const reveal=pass.type==='password';pass.type=reveal?'text':'password';peek.setAttribute('aria-label',reveal?'Hide password':'Show password');peek.classList.toggle('revealed',reveal)}
  view.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>note.textContent=b.dataset.note+' isn’t part of this preview.')
- const enter=()=>{if(!window.playerDesk)return;window.playerDesk({v,d,view,icon,still,showLogin})}
+ const enter=()=>{if(!window.playerDesk)return;if(!signedIn())sessionStorage.setItem('gaPlayer','Dominator');syncHome();window.playerDesk({v,d,view,icon,still,showLogin,skipIntro})}
  $('#tryPlayer').onclick=enter
  $('#sample').onsubmit=e=>{e.preventDefault();e.stopPropagation();enter()}
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -217,7 +223,27 @@ d.addEventListener('submit',e=>{
  }
  save();open(page)
 })
-addEventListener('hashchange',()=>{if(location.hash==='#login'&&!d.open)showLogin()})
-if(['#login','#dashboard'].includes(location.hash))showLogin()
- window.demoDashboard=()=>{if(!d.open)showLogin();$('#tryPlayer')?.click()}
+const desk=()=>document.querySelector('dialog[aria-label="Player dashboard"]')
+window.demoDashboard=(skipIntro=false)=>{
+ if(desk()?.open)return
+ if(!d.open)showLogin(skipIntro)
+ $('#tryPlayer')?.click()
+}
+window.refreshDemoHome=syncHome
+if(signedIn()){
+ if(['#login','#dashboard','#arena'].includes(location.hash))history.replaceState(null,'',bareHome())
+ history.scrollRestoration='manual'
+ scrollTo({top:0,behavior:'instant'})
+}else if(['#login','#dashboard','#arena'].includes(location.hash))showLogin()
+syncHome()
+addEventListener('hashchange',()=>{
+ if(!d.open&&location.hash==='#login'){
+  if(signedIn())window.demoDashboard(true);else showLogin()
+ }
+})
+document.addEventListener('click',e=>{
+ if(!signedIn()||d.open||desk()?.open||!window.playerDesk||e.target.closest('dialog,.audio'))return
+ e.preventDefault();e.stopImmediatePropagation()
+ window.demoDashboard(true)
+},true)
 })()
